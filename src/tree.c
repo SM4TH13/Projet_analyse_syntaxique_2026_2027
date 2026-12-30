@@ -3,16 +3,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "tree.h"
-extern int lineno;       /* from lexer */
+extern int yylineno;       
 
 static const char *StringFromLabel[] = {
-  "E",
-  "T",
-  "divstar",
-  "id"
-  /* list all other node labels, if any */
-  /* The list must coincide with the label_t enum in tree.h */
-  /* To avoid listing them twice, see https://stackoverflow.com/a/10966395 */
+  "Prog", "GlobalVars", "Functions", "Function", "Params", "Body", "LocalVars", "Block",
+  "Type", "Id", "Num", "Character",
+  "Assign", "If", "While", "Return", "Call", "Args", "Nop",
+  "Or", "And", "Eq", "Order", "Addsub", "Divstar", "Unary", "Not"
 };
 
 Node *makeNode(label_t label) {
@@ -23,7 +20,7 @@ Node *makeNode(label_t label) {
   }
   node->label = label;
   node-> firstChild = node->nextSibling = NULL;
-  node->lineno=lineno;
+  node->lineno = yylineno;
   return node;
 }
 
@@ -54,6 +51,25 @@ void deleteTree(Node *node) {
   free(node);
 }
 
+
+static void printLabel(const Node *n) {
+  printf("%s", StringFromLabel[n->label]);
+  switch (n->label) {
+    case Type: case Id:
+      printf(": %s", n->u.ident); break;
+    case Num:
+      printf(": %d", n->u.num); break;
+    case Character:
+      if (n->u.byte == '\n')      printf(": '\\n'");
+      else if (n->u.byte == '\t') printf(": '\\t'");
+      else                        printf(": '%c'", n->u.byte);
+      break;
+    case Eq: case Order: case Addsub: case Divstar: case Unary:
+      printf(": %s", n->u.comp); break;
+    default: break;
+  }
+}
+
 void printTree(Node *node) {
   static bool rightmost[128]; // tells if node is rightmost sibling
   static int depth = 0;       // depth of current node
@@ -63,7 +79,7 @@ void printTree(Node *node) {
   if (depth > 0) { // 2514 = L form; 2500 = horizontal line; 251c = vertical line and right horiz 
     printf(rightmost[depth] ? "\u2514\u2500\u2500 " : "\u251c\u2500\u2500 ");
   }
-  printf("%s", StringFromLabel[node->label]);
+  printLabel(node);
   printf("\n");
   depth++;
   for (Node *child = node->firstChild; child != NULL; child = child->nextSibling) {
